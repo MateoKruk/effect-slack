@@ -5,6 +5,10 @@
 
 import { Effect } from "effect"
 import type {
+  EntityAcknowledgeCommentActionArguments,
+  EntityAcknowledgeCommentActionResponse,
+  EntityPresentCommentsArguments,
+  EntityPresentCommentsResponse,
   EntityPresentDetailsArguments,
   EntityPresentDetailsResponse
 } from "@slack/web-api"
@@ -14,6 +18,38 @@ import { mapSlackError, annotateSpanWithError, type SlackError } from "../intern
 export class EntityService extends Effect.Service<EntityService>()("effect-slack/EntityService", {
   effect: Effect.gen(function* () {
     const client = yield* SlackClient
+
+    /**
+     * Acknowledge a comment post, edit, or delete on a Work Object.
+     */
+    const acknowledgeCommentAction = (
+      args: EntityAcknowledgeCommentActionArguments
+    ): Effect.Effect<EntityAcknowledgeCommentActionResponse, SlackError> =>
+      Effect.tryPromise({
+        try: () => client.entity.acknowledgeCommentAction(args),
+        catch: mapSlackError
+      }).pipe(
+        Effect.tapError(annotateSpanWithError),
+        Effect.withSpan("EntityService.acknowledgeCommentAction", {
+          attributes: { "slack.method": "entity.acknowledgeCommentAction" }
+        })
+      )
+
+    /**
+     * Provide comments for work objects.
+     */
+    const presentComments = (
+      args: EntityPresentCommentsArguments
+    ): Effect.Effect<EntityPresentCommentsResponse, SlackError> =>
+      Effect.tryPromise({
+        try: () => client.entity.presentComments(args),
+        catch: mapSlackError
+      }).pipe(
+        Effect.tapError(annotateSpanWithError),
+        Effect.withSpan("EntityService.presentComments", {
+          attributes: { "slack.method": "entity.presentComments" }
+        })
+      )
 
     /**
      * Provide information about the entity to be displayed in the flexpane.
@@ -32,6 +68,8 @@ export class EntityService extends Effect.Service<EntityService>()("effect-slack
       )
 
     return {
+      acknowledgeCommentAction,
+      presentComments,
       presentDetails
     } as const
   }),

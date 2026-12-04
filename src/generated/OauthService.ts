@@ -8,9 +8,11 @@ import type {
   OAuthAccessArguments,
   OAuthV2AccessArguments,
   OAuthV2ExchangeArguments,
+  OAuthV2UserAccessArguments,
   OauthAccessResponse,
   OauthV2AccessResponse,
-  OauthV2ExchangeResponse
+  OauthV2ExchangeResponse,
+  OauthV2UserAccessResponse
 } from "@slack/web-api"
 import { SlackClient } from "../SlackClient.js"
 import { mapSlackError, annotateSpanWithError, type SlackError } from "../internal/errors.js"
@@ -68,11 +70,30 @@ export class OauthService extends Effect.Service<OauthService>()("effect-slack/O
         })
       )
 
+    /**
+     * Exchanges a temporary OAuth verifier code for a user access token.
+     */
+    const V2UserAccess = (
+      args?: OAuthV2UserAccessArguments
+    ): Effect.Effect<OauthV2UserAccessResponse, SlackError> =>
+      Effect.tryPromise({
+        try: () => client.oauth.v2.user.access(args),
+        catch: mapSlackError
+      }).pipe(
+        Effect.tapError(annotateSpanWithError),
+        Effect.withSpan("OauthService.v2.user.access", {
+          attributes: { "slack.method": "oauth.v2.user.access" }
+        })
+      )
+
     return {
       access,
       v2: {
         access: V2Access,
-        exchange: V2Exchange
+        exchange: V2Exchange,
+        user: {
+          access: V2UserAccess
+        }
       }
     } as const
   }),
